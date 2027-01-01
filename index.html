@@ -2,38 +2,416 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Free Online Games</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Dodge — Free Online Game</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
-    header { padding: 20px; text-align: center; background: #1f2937; }
-    main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-    .card { background: #1f2937; border-radius: 10px; padding: 16px; }
-    .player { margin-top: 24px; background: #1f2937; border-radius: 10px; padding: 16px; }
-    iframe { width: 100%; height: 420px; border: 0; border-radius: 8px; background: #000; }
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2b;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #fb7185;
+      --gold: #fbbf24;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #17223b, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+    }
+
+    .game-shell {
+      width: min(100%, 460px);
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+
+    .stat { font-weight: 700; }
+    .stat span { color: var(--accent); }
+    .stat.best span { color: var(--gold); }
+
+    .controls-bar {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: rgba(255, 255, 255, 0.16); }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #070b14;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: rgba(7, 11, 20, 0.78);
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.hidden { display: none; }
+    .overlay h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0.5px; }
+    .overlay p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+    .play-btn {
+      background: var(--accent);
+      color: #06131d;
+      border: none;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: 800;
+      border-radius: 10px;
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Free Online Games</h1>
-    <p>Play instant browser games for free</p>
-  </header>
-  <main>
-    <div class="grid">
-      <div class="card">
-        <h3>Game 1</h3>
-        <p>Add a short how-to-play guide and controls here.</p>
-      </div>
-      <div class="card">
-        <h3>Game 2</h3>
-        <p>Add a short how-to-play guide and controls here.</p>
+  <div class="game-shell">
+    <div class="hud">
+      <div class="stat">Score: <span id="score">0</span></div>
+      <div class="stat best">Best: <span id="best">0</span></div>
+      <div class="controls-bar">
+        <button id="soundBtn" type="button">Sound: ON</button>
+        <button id="pauseBtn" type="button">Pause</button>
       </div>
     </div>
-    <div class="player">
-      <h2>Game Player</h2>
-      <iframe src="about:blank" title="Game frame" allowfullscreen></iframe>
+
+    <div class="canvas-wrap">
+      <canvas id="game" width="400" height="500"></canvas>
+      <div class="overlay" id="overlay">
+        <h1 id="overlayTitle">Neon Dodge</h1>
+        <p id="overlayText">Dodge falling hazards and grab gold orbs.<br />Use Arrow keys, WASD, or drag/touch.</p>
+        <button class="play-btn" id="startBtn" type="button">Play Now</button>
+      </div>
     </div>
-  </main>
+
+    <div class="hint">Tip: Gold orbs give +5 bonus points and brief combo momentum.</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const soundBtn = document.getElementById("soundBtn");
+
+    const BEST_KEY = "neon_dodge_best_v1";
+    let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+    bestEl.textContent = bestScore;
+
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function beep(freq = 440, duration = 0.08, type = "sine") {
+      if (!soundEnabled) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    const keys = { left: false, right: false, up: false, down: false };
+    let pointerActive = false;
+
+    const state = {
+      running: false,
+      paused: false,
+      score: 0,
+      elapsed: 0,
+      spawnTimer: 0,
+      orbTimer: 0,
+      player: { x: 200, y: 430, r: 15, speed: 290 },
+      hazards: [],
+      orbs: [],
+      particles: []
+    };
+
+    function resetGame() {
+      state.running = true;
+      state.paused = false;
+      state.score = 0;
+      state.elapsed = 0;
+      state.spawnTimer = 0;
+      state.orbTimer = 1.2;
+      state.player.x = canvas.width / 2;
+      state.player.y = canvas.height - 65;
+      state.hazards = [];
+      state.orbs = [];
+      state.particles = [];
+      scoreEl.textContent = "0";
+      pauseBtn.textContent = "Pause";
+      overlay.classList.add("hidden");
+    }
+
+    function spawnParticles(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 50 + Math.random() * 160;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.45 + Math.random() * 0.25,
+          color
+        });
+      }
+    }
+
+    function gameOver() {
+      state.running = false;
+      beep(140, 0.28, "sawtooth");
+      spawnParticles(state.player.x, state.player.y, "#fb7185", 24);
+      const finalScore = Math.floor(state.score);
+      if (finalScore > bestScore) {
+        bestScore = finalScore;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+        bestEl.textContent = bestScore;
+      }
+      overlayTitle.textContent = "Game Over";
+      overlayText.innerHTML = `Score: <strong>${finalScore}</strong> · Best: <strong>${bestScore}</strong><br />Ready for another run?`;
+      startBtn.textContent = "Play Again";
+      overlay.classList.remove("hidden");
+    }
+
+    function update(dt) {
+      if (!state.running || state.paused) return;
+
+      state.elapsed += dt;
+      state.score += dt * 10;
+      scoreEl.textContent = Math.floor(state.score);
+
+      const p = state.player;
+      let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      let dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+
+      p.x += dx * p.speed * dt;
+      p.y += dy * p.speed * dt;
+      p.x = Math.max(p.r + 6, Math.min(canvas.width - p.r - 6, p.x));
+      p.y = Math.max(p.r + 6, Math.min(canvas.height - p.r - 6, p.y));
+
+      const difficulty = 1 + Math.min(state.elapsed / 25, 2.4);
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        const r = 11 + Math.random() * 14;
+        state.hazards.push({
+          x: r + Math.random() * (canvas.width - r * 2),
+          y: -r,
+          r,
+          vy: (135 + Math.random() * 120) * difficulty,
+          vx: (Math.random() - 0.5) * 60
+        });
+        state.spawnTimer = Math.max(0.22, 0.72 / difficulty);
+      }
+
+      state.orbTimer -= dt;
+      if (state.orbTimer <= 0) {
+        state.orbs.push({
+          x: 24 + Math.random() * (canvas.width - 48),
+          y: -14,
+          r: 10,
+          vy: 120
+        });
+        state.orbTimer = 2.6 + Math.random() * 2.2;
+      }
+
+      for (let i = state.hazards.length - 1; i >= 0; i--) {
+        const h = state.hazards[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        if (h.x - h.r < 0 || h.x + h.r > canvas.width) h.vx *= -1;
+
+        const dist = Math.hypot(h.x - p.x, h.y - p.y);
+        if (dist < h.r + p.r - 2) {
+          gameOver();
+          return;
+        }
+        if (h.y - h.r > canvas.height) state.hazards.splice(i, 1);
+      }
+
+      for (let i = state.orbs.length - 1; i >= 0; i--) {
+        const o = state.orbs[i];
+        o.y += o.vy * dt;
+        const dist = Math.hypot(o.x - p.x, o.y - p.y);
+        if (dist < o.r + p.r + 2) {
+          state.score += 5;
+          beep(740, 0.09, "triangle");
+          spawnParticles(o.x, o.y, "#fbbf24", 10);
+          state.orbs.splice(i, 1);
+          continue;
+        }
+        if (o.y - o.r > canvas.height) state.orbs.splice(i, 1);
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // Orbs
+      for (const o of state.orbs) {
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Hazards
+      for (const h of state.hazards) {
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Player
+      if (state.running) {
+        const p = state.player;
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.42, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Particles
+      for (const pt of state.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life * 1.6);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "a", "A"].includes(e.key)) keys.left = true;
+      if (["ArrowRight", "d", "D"].includes(e.key)) keys.right = true;
+      if (["ArrowUp", "w", "W"].includes(e.key)) keys.up = true;
+      if (["ArrowDown", "s", "S"].includes(e.key)) keys.down = true;
+      if (e.key === " " && !state.running) resetGame();
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (["ArrowLeft", "a", "A"].includes(e.key)) keys.left = false;
+      if (["ArrowRight", "d", "D"].includes(e.key)) keys.right = false;
+      if (["ArrowUp", "w", "W"].includes(e.key)) keys.up = false;
+      if (["ArrowDown", "s", "S"].includes(e.key)) keys.down = false;
+    });
+
+    function moveToPointer(e) {
+      if (!pointerActive || !state.running || state.paused) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      state.player.x = (e.clientX - rect.left) * scaleX;
+      state.player.y = (e.clientY - rect.top) * scaleY;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => { pointerActive = true; moveToPointer(e); });
+    canvas.addEventListener("pointermove", moveToPointer);
+    window.addEventListener("pointerup", () => { pointerActive = false; });
+
+    startBtn.addEventListener("click", resetGame);
+    pauseBtn.addEventListener("click", () => {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    });
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = `Sound: ${soundEnabled ? "ON" : "OFF"}`;
+    });
+
+    requestAnimationFrame(loop);
+  </script>
 </body>
 </html>
